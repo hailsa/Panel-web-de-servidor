@@ -234,11 +234,30 @@ async def terminal(websocket: WebSocket) -> None:
     if not hmac.compare_digest(websocket.headers.get("authorization", ""), f"Bearer {collector_token()}"):
         await websocket.close(code=1008)
         return
+    import codecs
+    import pwd
+    import signal
+    import sys
+
+    account = pwd.getpwuid(os.getuid())
     master, slave = pty.openpty()
-    process = subprocess.Popen(["/bin/bash", "--noprofile", "--norc", "-i"], stdin=slave, stdout=slave, stderr=slave,
-                               cwd="/home/hailsa", start_new_session=True, close_fds=True,
-                               env={"HOME": "/home/hailsa", "USER": "hailsa", "LOGNAME": "hailsa", "TERM": "xterm-256color", "PATH": "/usr/local/bin:/usr/bin:/bin", "PS1": "hailsa@debianserver:\\w\\$ "})
-    os.close(slave)
+    launcher = """
+import fcntl, os, termios
+fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+os.execv('/bin/bash', ['bash', '--noprofile', '--norc', '-i'])
+"""
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        process = subprocess.Popen([sys.executable, "-c", launcher], stdin=slave, stdout=slave, stderr=slave,
+                                   cwd=account.pw_dir, start_new_session=True, close_fds=True,
+                                   env={**os.environ, "HOME": account.pw_dir, "USER": account.pw_name,
+                                        "TERM": "xterm-256color", "COLORTERM": "truecolor",
+                                        "PATH": "/usr/local/bin:/usr/bin:/bin"})
+    except Exception:
+        os.close(master)
+        raise
+    finally:
+        os.close(slave)
     os.set_blocking(master, False)
     await websocket.accept()
 
@@ -263,6 +282,7 @@ async def terminal(websocket: WebSocket) -> None:
             loop.remove_reader(master)
 
     async def read_output() -> None:
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         while True:
             try:
                 data = await next_output()
@@ -270,7 +290,8 @@ async def terminal(websocket: WebSocket) -> None:
                 break  # PTYs report EIO when the shell exits.
             if not data:
                 break
-            await websocket.send_text(data.decode("utf-8", errors="replace"))
+            if text := decoder.decode(data):
+                await websocket.send_text(text)
 
     async def read_input() -> None:
         while True:
@@ -290,7 +311,8 @@ async def terminal(websocket: WebSocket) -> None:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         if process.poll() is None:
-            process.terminate()
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGHUP)
         os.close(master)
         try:
             await asyncio.to_thread(process.wait, timeout=2)
@@ -319,3 +341,20 @@ def files(payload: dict):
 @app.get("/v1/vms/{domain}/guest-ports", dependencies=[Depends(require_token)])
 def vm_guest_ports(domain: str):
     return vm_request({"action": "guest-ports", "id": domain})
+
+
+@app.get('/v1/catalog/{section}', dependencies=[Depends(require_token)])
+def catalog(section: str):
+    from .collectors import catalog
+    operation = {'services': catalog.services, 'storage': catalog.storage,
+                 'applications': catalog.applications}.get(section)
+    if operation is None:
+        raise HTTPException(404)
+    try:
+        return operation()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise HTTPException(503, 'No se pudo consultar el inventario') from error
+
+@app.post("/v1/vms/{domain}/updates", dependencies=[Depends(require_token)])
+def vm_updates(domain: str, payload: dict):
+    return vm_request({**payload, "id": domain, "action": "guest-updates"})

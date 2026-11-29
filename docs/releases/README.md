@@ -39,3 +39,4 @@ Para cada nueva versión:
 - `v0.10.1`: resumen del servidor ampliado y organizado por sistema, hardware y red.
 - `v0.10.2`: indicador global de conexión Ethernet/Wi-Fi con tres niveles de señal.
 - `v0.10.3`: explorador de archivos, caducidad por inactividad, sesiones del servidor, SMART, energía del procesador y métricas de invitados.
+- `v0.10.4`: sesiones web, gráficas de sensores, actualizaciones de invitados Debian, terminal interactiva, exploración del sistema y pestañas de servicios, almacenamiento y aplicaciones.

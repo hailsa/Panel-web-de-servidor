@@ -7,6 +7,7 @@ services:
     ports:
       - "${SHC_DASHBOARD_BIND:-127.0.0.1}:${SHC_DASHBOARD_PORT:-8085}:8000"
     environment:
+      FORWARDED_ALLOW_IPS: "${SHC_TRUSTED_PROXY_IPS:-127.0.0.1}"
       SHC_COLLECTOR_SOCKET: /run/shc-monitor/collector.sock
       SHC_COLLECTOR_TOKEN_FILE: /run/secrets/collector_token
     volumes:

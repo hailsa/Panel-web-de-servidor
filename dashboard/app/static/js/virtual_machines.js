@@ -37,13 +37,21 @@ function observeVMs(items){
   });
   vmBaselineReady=true;
 }
+function memoryLabel(vm) {
+  if (vm.state !== 'running') return '—';
+  const {available, usable, rss, last_update} = vm.memory_sample || {};
+  if (available > 0 && usable >= 0 && usable <= available && Date.now() / 1000 - last_update < 15) {
+    return size((available - usable) * 1024) + ' invitado';
+  }
+  return rss > 0 ? size(rss * 1024) + ' residente' : 'Sin datos';
+}
 function renderList() {
   const query = $('vm-search').value.toLocaleLowerCase();
   $('vm-total').textContent=machines.length;
   $('vm-running').textContent=machines.filter(vm=>vm.state==='running').length;
   $('vm-cpus').textContent=machines.reduce((total,vm)=>total+vm.vcpus,0);
   $('vm-memory').textContent=size(machines.reduce((total,vm)=>total+vm.memory_bytes,0));
-  $('vm-list').innerHTML=machines.filter(vm=>vm.name.toLocaleLowerCase().includes(query)).map(vm=>`<tr><td><a class="vm-name-link" href="/maquinas-virtuales/${vm.id}">${esc(vm.name)}</a><small class="vm-provider">${esc(vm.addresses?.join(' · ') || 'IP no detectada')}</small></td><td><span class="badge ${vm.state==='running'?'online-badge':'neutral'}">${esc(stateLabel(vm.state))}</span></td><td>${vm.vcpus} vCPU</td><td>${size(vm.memory_bytes)}</td><td>${vm.autostart?'Activado':'Desactivado'}</td><td><div class="vm-actions">${actions(vm)}</div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No hay máquinas que coincidan.</td></tr>';
+  $('vm-list').innerHTML=machines.filter(vm=>vm.name.toLocaleLowerCase().includes(query)).map(vm=>`<tr><td><a class="vm-name-link" href="/maquinas-virtuales/${vm.id}">${esc(vm.name)}</a><small class="vm-provider">${esc(vm.addresses?.join(' · ') || 'IP no detectada')}</small></td><td><span class="badge ${vm.state==='running'?'online-badge':'neutral'}">${esc(stateLabel(vm.state))}</span></td><td>${vm.vcpus} vCPU</td><td><strong>${esc(memoryLabel(vm))}</strong><small class="vm-provider">${size(vm.memory_bytes)} asignada</small></td><td>${vm.autostart?'Activado':'Desactivado'}</td><td><div class="vm-actions">${actions(vm)}</div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No hay máquinas que coincidan.</td></tr>';
 }
 function renderDetail(vm) {
   current=vm;

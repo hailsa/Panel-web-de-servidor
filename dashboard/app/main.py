@@ -24,7 +24,7 @@ from . import auth
 BASE_DIR = Path(__file__).resolve().parent
 SOCKET_PATH = os.getenv("SHC_COLLECTOR_SOCKET", "/run/shc-monitor/collector.sock")
 TOKEN_FILE = Path(os.getenv("SHC_COLLECTOR_TOKEN_FILE", "/run/secrets/collector_token"))
-APP_VERSION = "v0.10.3"
+APP_VERSION = "v0.10.4"
 
 app = FastAPI(title="SHC Monitor", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
@@ -93,7 +93,7 @@ async def login(request: Request):
     _login_attempts[client] = [stamp for stamp in _login_attempts[client] if time.monotonic() - stamp < 300]
     if len(_login_attempts[client]) >= 5:
         return templates.TemplateResponse(request=request, name="login.html", context={"version": APP_VERSION, "error": "Demasiados intentos. Esperá cinco minutos."}, status_code=429)
-    token = auth.authenticate(username, password)
+    token = auth.authenticate(username, password, client_ip=client, user_agent=request.headers.get("user-agent", "")[:256])
     if not token:
         _login_attempts[client].append(time.monotonic())
         return templates.TemplateResponse(request=request, name="login.html", context={"version": APP_VERSION, "error": "Usuario o contraseña incorrectos"}, status_code=401)
@@ -319,7 +319,7 @@ async def vm_action(domain: UUID, request: Request):
     if request.headers.get("x-shc-action") != "confirm":
         return JSONResponse({"detail": "Confirmación requerida"}, status_code=403)
     payload = await request.json()
-    if not isinstance(payload, dict) or payload.get("action") in {"list", "detail", "console", "guest-ports"}:
+    if not isinstance(payload, dict) or payload.get("action") in {"list", "detail", "console", "guest-ports", "guest-updates"}:
         return JSONResponse({"detail": "Acción inválida"}, status_code=400)
     return await vm_proxy(f"/v1/vms/{domain}", payload)
 
@@ -432,3 +432,45 @@ async def files(request: Request):
 @app.get("/api/vms/{domain}/guest-ports")
 async def vm_guest_ports(domain: UUID):
     return await vm_proxy(f"/v1/vms/{domain}/guest-ports")
+
+@app.get("/api/web-sessions")
+def web_sessions():
+    return JSONResponse({"sessions": auth.active_sessions()}, headers={"Cache-Control": "no-store"})
+
+
+@app.get('/servicios', response_class=HTMLResponse)
+@app.get('/almacenamiento', response_class=HTMLResponse)
+@app.get('/aplicaciones', response_class=HTMLResponse)
+def catalog_page(request: Request):
+    section, title = {
+        '/servicios': ('services', 'Servicios'),
+        '/almacenamiento': ('storage', 'Almacenamiento'),
+        '/aplicaciones': ('applications', 'Aplicaciones'),
+    }[request.url.path]
+    return templates.TemplateResponse(request=request, name='catalog.html',
+                                      context={**page_context(request, section), 'catalog_title': title})
+
+
+@app.get('/api/catalog/{section}')
+async def catalog(section: str):
+    if section not in {'services', 'storage', 'applications'}:
+        return JSONResponse({}, status_code=404)
+    response = await vm_proxy('/v1/catalog/' + section)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+@app.get('/api/vms/{domain}/updates')
+async def vm_updates_inventory(domain: UUID):
+    response = await vm_proxy(f'/v1/vms/{domain}/updates', {'operation': 'inventory'})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.post('/api/vms/{domain}/updates')
+async def vm_updates_action(domain: UUID, request: Request):
+    if request.headers.get('x-shc-action') != 'confirm':
+        return JSONResponse({'detail': 'Confirmación requerida'}, status_code=403)
+    payload = await request.json()
+    if not isinstance(payload, dict) or payload.get('action') not in {'refresh', 'preview', 'apply', 'logs', 'changelog'}:
+        return JSONResponse({'detail': 'Solicitud inválida'}, status_code=400)
+    return await vm_proxy(f'/v1/vms/{domain}/updates', {**payload, 'operation': payload['action']})

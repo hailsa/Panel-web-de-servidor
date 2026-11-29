@@ -157,7 +157,7 @@
     panel.classList.remove('hidden');
     button.setAttribute('aria-expanded', 'true');
     setRect(fit(savedGeometry || rectOf(panel)));
-    terminal = new Terminal({cursorBlink:true, convertEol:true, fontSize:13, theme:{background:'#070d10',foreground:'#e4edef'}});
+    terminal = new Terminal({cursorBlink:true, cursorStyle:"bar", convertEol:false, fontSize:13, theme:{background:'#070d10',foreground:'#e4edef'}});
     terminal.open(screen);
     terminal.write('Conectando al servidor…\r\n');
     const connection = new WebSocket(`wss://${location.host}/ws/terminal`);

@@ -31,6 +31,13 @@ def smart():
         cycles = data.get('power_cycle_count', nvme.get('power_cycles', ata.get(12, {}).get('raw', {}).get('value')))
         health = data.get('smart_status', {}).get('passed')
         rows[device.name] = {
+            'details': {label: value for label, value in {
+                'Firmware': data.get('firmware_version'), 'Modelo': data.get('model_name'),
+                'Velocidad (RPM)': data.get('rotation_rate'), 'Capacidad (bytes)': data.get('user_capacity', {}).get('bytes'),
+                'Sectores de lectura': data.get('logical_block_size'), 'Sectores físicos': data.get('physical_block_size'),
+                'Apagados inseguros NVMe': nvme.get('unsafe_shutdowns'),
+                'Reserva disponible NVMe (%)': nvme.get('available_spare'), **counters
+            }.items() if value is not None},
             'available': health is not None or hours is not None or bool(ata or nvme),
             'passed': health, 'hours': hours, 'cycles': cycles,
             'temperature': data.get('temperature', {}).get('current', nvme.get('temperature')),

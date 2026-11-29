@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ catalog_title }} · SHC Monitor{% endblock %}
+{% block content %}
+<section class="content" id="catalog" data-section="{{ active }}">
+  <div class="heading"><h1>{{ catalog_title }}</h1></div>
+  <article class="card">
+    <div class="catalog-toolbar"><input id="catalog-filter" type="search" aria-label="Filtrar resultados" placeholder="Buscar…">
+    {% if active in ['services', 'applications'] %}
+    <select id="catalog-state" aria-label="Estado"><option value="">Todos los estados</option><option value="active">Activos</option><option value="inactive">Inactivos</option>{% if active == 'services' %}<option value="failed">Fallidos</option>{% endif %}</select>
+    {% endif %}
+    <button id="catalog-refresh" type="button">Actualizar</button></div>
+    <p id="catalog-status" class="muted" role="status"></p>
+    <div id="catalog-body" class="table-wrap"></div>
+  </article>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/catalog.js?v={{ version }}"></script>{% endblock %}

@@ -1,5 +1,6 @@
 (() => {
 const {$,esc,size}=window.SHC;
+const endpoint=document.querySelector('[data-updates-url]').dataset.updatesUrl;
 const urgency={high:'Alta',medium:'Media',low:'Baja',unimportant:'Sin importancia','not yet assigned':'No informada'};
 const phases={'queued':'En cola',checking:'Validando', 'refreshing-indexes':'Buscando paquetes', 'checking-security':'Consultando seguridad',installing:'Instalando paquetes',scanning:'Actualizando inventario',finished:'Terminada',failed:'Falló',interrupted:'Interrumpida','launch-failed':'No se pudo iniciar'};
 const states={queued:'En cola',running:'En curso',succeeded:'Completada',failed:'Fallida'};
@@ -7,12 +8,12 @@ let data=null,plan=null,busy=false,selectedJob=null,lastError='',logsBusy=false,
 const date=value=>value?new Date(value*1000).toLocaleString('es-AR'):'Sin consulta';
 const notify=(message,error=false)=>window.SHC.notify({title:'Actualizaciones del servidor',message,severity:error?'error':'info'});
 async function api(body=null){
-  const response=await fetch('/api/updates',{cache:'no-store',signal:AbortSignal.timeout(105000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-SHC-Action':'confirm'},body:JSON.stringify(body)}:{})});
+  const response=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(105000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-SHC-Action':'confirm'},body:JSON.stringify(body)}:{})});
   const result=await response.json();if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:'No se pudo consultar APT.');return result;
 }
 function buttons(){
   const active=!!data?.active;
-  $('updates-refresh').disabled=busy||active;
+  $('updates-refresh').disabled=busy||active||data?.configured===false;
   $('updates-all').disabled=busy||active||!data?.available||!data?.packages.some(row=>!row.held&&row.trusted);
   $('updates-only-security').disabled=busy||active||!data?.available||!data?.packages.some(row=>row.security&&!row.held&&row.trusted);
   $('updates-apply').disabled=busy||!plan?.changes.length||!$('updates-ack').checked||Date.now()/1000>plan.expires_at;
@@ -27,8 +28,8 @@ function rows(){
 const knownJobs=new Map();
 function render(result){
   lastError='';
-  data=result;
-  $('updates-total').textContent=data.available?data.total_count:'—';$('updates-security').textContent=data.available?data.security_count:'—';$('updates-high').textContent=data.available?data.high_count:'—';$('updates-os').textContent=data.os||'Anfitrión Debian';$('updates-checked').textContent=date(data.checked_at);
+  data=result.configured===false ? {available:false, packages:[], jobs:[], ...result} : result;
+  $('updates-total').textContent=data.available?data.total_count:'—';$('updates-security').textContent=data.available?data.security_count:'—';$('updates-high').textContent=data.available?data.high_count:'—';$('updates-os').textContent=data.os||(endpoint.includes('/vms/')?'Invitado Debian':'Anfitrión Debian');$('updates-checked').textContent=date(data.checked_at);
   const notice=[];
   if(!data.available)notice.push(data.reason);
   else notice.push(`${data.total_count} paquetes pendientes · ${data.security_count} de seguridad · ${data.held_count} retenidos.`);

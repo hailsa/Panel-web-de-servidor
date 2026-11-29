@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app import auth
-from app.main import app
+from app.main import APP_VERSION, app
 
 
 class LogoutTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class LogoutTests(unittest.TestCase):
                 self.assertIn('id="terminal-toggle"', response.text)
                 self.assertIn('id="terminal-panel"', response.text)
                 self.assertIn('id="terminal-screen"', response.text)
-                self.assertIn('/static/js/terminal.js?v=v0.4.9', response.text)
+                self.assertIn(f'/static/js/terminal.js?v={APP_VERSION}', response.text)
 
 
 if __name__ == "__main__":

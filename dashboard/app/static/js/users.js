@@ -52,3 +52,14 @@ document.querySelectorAll('.filter').forEach(button => button.addEventListener('
 }));
 refreshUsers();
 setInterval(refreshUsers, 5000);
+
+async function refreshWebSessions() {
+  try {
+    const response = await fetch('/api/web-sessions', {cache:'no-store', signal:AbortSignal.timeout(4000)});
+    if (!response.ok) throw new Error();
+    const {sessions} = await response.json();
+    $('web-sessions').innerHTML = sessions.map(session => `<div class="row"><span><strong>${esc(session.username)}</strong><br><small title="${esc(session.user_agent)}">${esc(session.client_ip || 'Origen pendiente de nuevo inicio')}</small></span><span>Última actividad · ${esc(new Date(session.last_activity * 1000).toLocaleString('es-AR'))}</span></div>`).join('') || 'Sin sesiones activas.';
+  } catch (_) { $('web-sessions').textContent = 'No se pudieron consultar las sesiones.'; }
+}
+refreshWebSessions();
+setInterval(refreshWebSessions, 5000);

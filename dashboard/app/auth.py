@@ -42,6 +42,9 @@ def init_db() -> None:
         db.execute("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires_at INTEGER NOT NULL)")
         if "last_activity" not in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}:
             db.execute("ALTER TABLE sessions ADD COLUMN last_activity INTEGER NOT NULL DEFAULT 0")
+        for field in ("client_ip", "user_agent"):
+            if field not in {row[1] for row in db.execute("PRAGMA table_info(sessions)")}:
+                db.execute(f"ALTER TABLE sessions ADD COLUMN {field} TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at)")
 
 
@@ -78,7 +81,7 @@ def import_htpasswd(username: str, encoded: str) -> None:
         db.execute("INSERT OR IGNORE INTO users(username,password_hash) VALUES(?,?)", (username, encoded))
 
 
-def authenticate(username: str, password: str) -> str | None:
+def authenticate(username: str, password: str, *, client_ip=None, user_agent=None) -> str | None:
     with transaction() as db:
         row = db.execute("SELECT password_hash, enabled FROM users WHERE username=?", (username,)).fetchone()
     if not row or not row["enabled"] or not verify_password(password, row["password_hash"]):
@@ -87,7 +90,7 @@ def authenticate(username: str, password: str) -> str | None:
     with transaction() as db:
         now = int(time.time())
         db.execute("DELETE FROM sessions WHERE expires_at<=? OR last_activity<=?", (now, now - IDLE_SECONDS))
-        db.execute("INSERT INTO sessions(token_hash,username,expires_at,last_activity) VALUES(?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), username, now + SESSION_SECONDS, now))
+        db.execute("INSERT INTO sessions(token_hash,username,expires_at,last_activity,client_ip,user_agent) VALUES(?,?,?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), username, now + SESSION_SECONDS, now, client_ip, user_agent))
     return token
 
 
@@ -115,3 +118,14 @@ def revoke(token: str | None) -> None:
     if token:
         with transaction() as db:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
+
+def active_sessions():
+    now = int(time.time())
+    with transaction() as db:
+        rows = db.execute("""SELECT s.username,s.client_ip,s.user_agent,s.last_activity,
+                              s.expires_at - ? AS signed_in_at
+                              FROM sessions s JOIN users u USING(username)
+                              WHERE s.expires_at>? AND s.last_activity>? AND u.enabled=1
+                              ORDER BY s.last_activity DESC LIMIT 100""",
+                          (SESSION_SECONDS, now, now - IDLE_SECONDS)).fetchall()
+    return [dict(row) for row in rows]

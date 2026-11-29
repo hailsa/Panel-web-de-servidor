@@ -2,7 +2,7 @@
 {% block title %}Archivos · SHC Monitor{% endblock %}
 {% block content %}
 <section class="content">
-  <div class="heading"><h1>Archivos</h1><p>Espacio administrado del servidor · /srv/shc-files</p></div>
+  <div class="heading"><h1>Archivos</h1><p>Explorá el servidor y organizá tus archivos</p></div>
   <article class="card">
     <div class="vm-actions">
       <button id="files-up" type="button">Subir un nivel</button>
@@ -10,7 +10,12 @@
       <button id="files-mkdir" type="button">Nueva carpeta</button>
       <button id="files-create" type="button">Nuevo archivo</button>
     </div>
-    <p id="files-path"></p>
+    <div class="catalog-toolbar files-toolbar">
+      <label>Ubicación <select id="files-scope"><option value="system">Sistema de archivos (/)</option><option value="managed">Mis archivos (/srv/shc-files)</option></select></label>
+      <input id="files-filter" type="search" placeholder="Buscar en esta carpeta" aria-label="Buscar en esta carpeta">
+    </div>
+    <nav id="files-path" class="files-breadcrumbs" aria-label="Ruta"></nav>
+    <p class="muted" id="files-access"></p>
     <p id="files-status" role="status"></p>
     <div class="table-wrap"><table>
       <thead><tr><th>Nombre</th><th>Tipo</th><th>Tamaño</th><th>Modificado</th><th>Acciones</th></tr></thead>

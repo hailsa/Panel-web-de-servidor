@@ -128,3 +128,12 @@ body.login-page{
 .host-network[data-bars="1"] .wifi-level-1,.host-network[data-bars="2"] .wifi-level-1,.host-network[data-bars="2"] .wifi-level-2,.host-network[data-bars="3"] .network-wifi path{opacity:1}
 .host-network[data-bars="unknown"]{color:var(--muted)}
 @media(max-width:720px){.host-network{min-width:34px;padding:0 5px}.host-network span{display:none}}
+
+.catalog-toolbar{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}
+.catalog-toolbar input,.catalog-toolbar select{max-width:100%;padding:.45rem}
+.catalog-open{color:var(--accent,#55d9a2)}
+.sidebar nav{overflow-y:auto}
+.files-toolbar{margin-top:1rem}
+.files-breadcrumbs{display:flex;flex-wrap:wrap;gap:.35rem;margin:.75rem 0}
+.telemetry-charts{grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));margin-bottom:1rem}
+.telemetry-charts canvas{display:block;width:100%;height:126px}

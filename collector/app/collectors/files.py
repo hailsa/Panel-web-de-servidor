@@ -22,8 +22,8 @@ def components(path):
 
 
 @contextmanager
-def directory(parts):
-    fd = os.open(ROOT, DIRECTORY)
+def directory(parts, root=ROOT):
+    fd = os.open(root, DIRECTORY)
     try:
         for part in parts:
             child = os.open(part, DIRECTORY, dir_fd=fd)
@@ -37,10 +37,18 @@ def directory(parts):
 def operate(payload):
     action = payload.get('action')
     parts = components(payload.get('path', ''))
+    scope = payload.get('scope', 'managed')
+    if scope not in {'system', 'managed'} or (scope == 'system' and action != 'list'):
+        raise ValueError('La raíz del sistema permite solo explorar')
+    restricted = {'proc', 'sys', 'dev', 'run', 'root'}
+    if scope == 'system' and parts and parts[0] in restricted:
+        raise ValueError('Este directorio del sistema está protegido')
     if action == 'list':
-        with directory(parts) as fd, os.scandir(fd) as entries:
+        with directory(parts, '/' if scope == 'system' else ROOT) as fd, os.scandir(fd) as entries:
             rows = []
             for entry in entries:
+                if scope == 'system' and not parts and entry.name in restricted:
+                    continue
                 if len(rows) >= 2000:
                     return {'entries': rows, 'truncated': True}
                 try:

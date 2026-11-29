@@ -63,6 +63,11 @@ def inventory(domain, detail=False):
               "autostart": info.get("Autostart") == "enable",
               "persistent": info.get("Persistent") == "yes"}
     if not detail:
+        if state == 'running':
+            stats = optional('dommemstat', '--domain', domain)
+            memory = dict(line.split() for line in stats.splitlines() if len(line.split()) == 2)
+            result['memory_sample'] = {k: int(memory[k]) for k in ('available', 'usable', 'rss', 'last_update')
+                                       if memory.get(k, '').isdigit()}
         networks = guest_interfaces(root, domain, state)
         result['addresses'] = sorted({item['address'].split('/')[0] for interface in networks
                                      for item in interface['addresses']})
@@ -226,6 +231,9 @@ def handle(request):
         return {"available": True, "machines": [inventory(item) for item in virsh("list", "--all", "--uuid").splitlines() if item]}
     domain = str(uuid.UUID(request.get("id", "")))
     root = xml_for(domain)
+    if action == 'guest-updates':
+        from shc_vm_updates import guest_updates
+        return guest_updates(virsh, domain, request)
     if action == 'guest-ports':
         if optional('domstate', '--domain', domain) != 'running':
             return {'available': False, 'reason': 'La máquina virtual debe estar encendida.'}
